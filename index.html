@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sentence Constructor Slot Machine</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons for quick interface visuals -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght=500;700&display=swap');
+    
+    body {
+      font-family: 'Quicksand', sans-serif;
+      background: radial-gradient(circle, #f0f9ff 0%, #e0f2fe 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+    
+    .bubble-font {
+      font-family: 'Fredoka One', cursive;
+    }
+
+    /* Shaking animation when slot stops */
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+    .reel-bounce {
+      animation: bounce 0.3s ease-out;
+    }
+
+    /* Pop/bounce effect for rolled numbers */
+    @keyframes numberPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      90% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-anim {
+      animation: numberPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    /* Responsive canvas for iPad and TV */
+    #drawing-canvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 md:p-4">
+
+  <!-- Header Section -->
+  <header class="w-full max-w-5xl mx-auto flex justify-between items-center bg-white/80 backdrop-blur-md p-3.5 rounded-3xl border border-sky-200/50 mb-4 shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="bg-gradient-to-tr from-cyan-400 to-sky-500 p-2 rounded-2xl shadow-md">
+        <i class="fa-solid fa-star text-lg text-white animate-pulse"></i>
+      </div>
+      <div>
+        <h1 class="bubble-font text-xl md:text-2xl text-sky-600 tracking-wide">
+          Grammar Slot Machine
+        </h1>
+        <p class="text-[10px] text-sky-800/80 font-bold tracking-wider uppercase">Whose item is this / are these?</p>
+      </div>
+    </div>
+
+    <!-- Quick Tool Buttons: Compact & Icon Only -->
+    <div class="flex items-center gap-2">
+      <!-- Grammar Cheat Sheet Button -->
+      <button onclick="toggleGuideModal()" class="w-10 h-10 bg-cyan-100 hover:bg-cyan-200 text-cyan-600 rounded-full flex items-center justify-center transition-all shadow-sm border border-cyan-200/40" title="Grammar Cheat Sheet">
+        <i class="fa-solid fa-circle-question text-lg"></i>
+      </button>
+      
+      <!-- Fullscreen Toggle Button -->
+      <button onclick="toggleFullScreen()" class="w-10 h-10 bg-indigo-100 hover:bg-indigo-200 text-indigo-600 rounded-full flex items-center justify-center transition-all shadow-sm border border-indigo-200/40" title="Full Screen toggle">
+        <i id="fullscreen-icon" class="fa-solid fa-expand text-lg"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Wide Interface Box -->
+  <main class="w-full max-w-5xl mx-auto flex flex-col gap-4 flex-grow justify-start relative">
+    
+    <!-- Wide Slot Machine Board Container -->
+    <section class="bg-gradient-to-b from-sky-400 to-blue-500 rounded-3xl p-4 md:p-6 shadow-xl border-4 border-white relative flex flex-col justify-between">
+      
+      <!-- Upper border text decoration -->
+      <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-yellow-400 text-sky-900 border-2 border-white font-bold px-6 py-1 rounded-full text-xs bubble-font tracking-widest shadow-md uppercase">
+        ⭐️ SPIN & PLAY ⭐️
+      </div>
+
+      <!-- The 3 Slots Reel Window Grid (Full Wide Layout) -->
+      <div class="grid grid-cols-3 gap-3 md:gap-5 bg-white p-4 md:p-6 rounded-2xl border-4 border-sky-300 shadow-inner relative overflow-hidden my-2">
+        
+        <!-- Column 1: Items Slot -->
+        <div class="flex flex-col items-center bg-slate-50 border-2 border-sky-100 rounded-xl p-2 min-h-[160px] md:min-h-[220px] justify-between relative shadow-sm">
+          <span class="absolute top-1 left-2 text-[10px] text-sky-600 uppercase tracking-widest font-extrabold">1. Item</span>
+          <div id="slot-item-content" class="w-full h-full flex flex-col justify-center items-center transition-all duration-300 transform scale-100">
+            <span class="text-6xl md:text-7xl lg:text-8xl select-none">🎒</span>
+          </div>
+          <div id="slot-item-label" class="bg-sky-100 text-sky-800 font-extrabold px-2 py-1 rounded text-xs tracking-wide w-full text-center border border-sky-200 truncate">
+            BACKPACK
+          </div>
+        </div>
+
+        <!-- Column 2: Demonstrative Slot -->
+        <div class="flex flex-col items-center bg-slate-50 border-2 border-sky-100 rounded-xl p-2 min-h-[160px] md:min-h-[220px] justify-between relative shadow-sm">
+          <span class="absolute top-1 left-2 text-[10px] text-pink-600 uppercase tracking-widest font-extrabold">2. Pointing</span>
+          <div id="slot-pointing-content" class="w-full h-full flex flex-col justify-center items-center transition-all duration-300 transform scale-100">
+            <span class="text-6xl md:text-7xl lg:text-8xl select-none">👇</span>
+          </div>
+          <div id="slot-pointing-label" class="bg-pink-100 text-pink-800 font-extrabold px-2 py-1 rounded text-xs tracking-wide w-full text-center border border-pink-200 uppercase truncate">
+            this
+          </div>
+        </div>
+
+        <!-- Column 3: Possessive Owner Slot (Plain Text Only) -->
+        <div class="flex flex-col items-center bg-slate-50 border-2 border-sky-100 rounded-xl p-2 min-h-[160px] md:min-h-[220px] justify-between relative shadow-sm">
+          <span class="absolute top-1 left-2 text-[10px] text-yellow-600 uppercase tracking-widest font-extrabold">3. Owner</span>
+          <div id="slot-owner-content" class="w-full h-full flex flex-col justify-center items-center transition-all duration-300 transform scale-100 text-center px-1">
+            <div class="bg-indigo-50 border-2 border-indigo-100 rounded-2xl px-3 py-4 w-full flex items-center justify-center shadow-inner">
+              <span class="text-3xl md:text-4xl lg:text-5xl bubble-font text-indigo-600 select-none tracking-wide uppercase">MY</span>
+            </div>
+          </div>
+          <div id="slot-owner-label" class="bg-yellow-100 text-yellow-800 font-extrabold px-2 py-1 rounded text-xs tracking-wide w-full text-center border border-yellow-200 truncate">
+            MY
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Action & Tickers row -->
+      <div class="flex flex-col sm:flex-row gap-3 items-center justify-between pt-1">
+        <div class="text-xs text-sky-950 bg-sky-100/90 px-4 py-2 rounded-xl border border-sky-200/60 w-full sm:w-auto text-center sm:text-left font-semibold">
+          <span class="font-bold text-sky-800"><i class="fa-solid fa-gamepad text-sky-700"></i> Game mode:</span> Spin and open the feature tools below to test your grammar skills!
+        </div>
+
+        <!-- Master Spin button -->
+        <button id="spin-btn" onclick="spinSlots()" class="bubble-font bg-gradient-to-r from-yellow-400 via-orange-400 to-rose-400 hover:from-yellow-500 hover:via-orange-500 hover:to-rose-500 text-white text-lg md:text-xl px-12 py-3 rounded-2xl shadow-md border-b-4 border-orange-600 transition-all transform hover:scale-[1.02] active:translate-y-1 active:border-b-0 w-full sm:w-auto flex items-center justify-center gap-2">
+          <i class="fa-solid fa-rotate"></i> SPIN REELS!
+        </button>
+      </div>
+
+    </section>
+
+    <!-- Bottom Features Toolbelt (Interactive Icon bar) -->
+    <div class="grid grid-cols-4 gap-2 bg-white/90 p-2.5 rounded-3xl border border-sky-200/50 shadow-md">
+      
+      <!-- Feature 1: Target Grammar Reference -->
+      <button id="feat-btn-grammar" onclick="openFeatureModal('grammar')" class="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl transition-all border border-transparent hover:bg-slate-50 text-slate-700 active:scale-95">
+        <span class="text-3xl md:text-4xl filter drop-shadow">💡</span>
+        <span class="text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 hidden sm:inline">Grammar</span>
+        <span class="text-[9px] md:text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:hidden">Grammar</span>
+      </button>
+
+      <!-- Feature 2: Sentence Validation Playground -->
+      <button id="feat-btn-validator" onclick="openFeatureModal('validator')" class="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl transition-all border border-transparent hover:bg-slate-50 text-slate-700 active:scale-95">
+        <span class="text-3xl md:text-4xl filter drop-shadow">⌨️</span>
+        <span class="text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 hidden sm:inline">Playground</span>
+        <span class="text-[9px] md:text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:hidden">Check</span>
+      </button>
+
+      <!-- Feature 3: Student Caller -->
+      <button id="feat-btn-caller" onclick="openFeatureModal('caller')" class="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl transition-all border border-transparent hover:bg-slate-50 text-slate-700 active:scale-95">
+        <span class="text-3xl md:text-4xl filter drop-shadow">🎲</span>
+        <span class="text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 hidden sm:inline">Student Picker</span>
+        <span class="text-[9px] md:text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:hidden">Dice</span>
+      </button>
+
+      <!-- Feature 4: Board Workspace -->
+      <button id="feat-btn-board" onclick="openFeatureModal('board')" class="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl transition-all border border-transparent hover:bg-slate-50 text-slate-700 active:scale-95">
+        <span class="text-3xl md:text-4xl filter drop-shadow">✏️</span>
+        <span class="text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 hidden sm:inline">Whiteboard</span>
+        <span class="text-[9px] md:text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:hidden">Pen</span>
+      </button>
+
+    </div>
+
+    <!-- OVERLAYER OVERLAY CONTAINER (Absolutely positioned centered panel) -->
+    <div id="modal-overlay-wrapper" class="hidden absolute inset-0 bg-slate-900/40 backdrop-blur-sm z-30 rounded-3xl flex items-center justify-center p-3 md:p-6 transition-all duration-300">
+      
+      <!-- Modal Inner Card Wrapper -->
+      <div class="bg-white border-4 border-sky-300 rounded-3xl p-5 shadow-2xl max-w-4xl w-full relative flex flex-col justify-between max-h-full overflow-y-auto">
+        
+        <!-- General Close Button: elevated z-index & safety padding on headers prevents overlaps -->
+        <button onclick="closeFeatureModal()" class="absolute top-4 right-4 bg-slate-100 hover:bg-slate-200 text-slate-700 w-10 h-10 rounded-full flex items-center justify-center shadow-sm transition-all z-50">
+          <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+
+        <!-- Panel A: Target Grammar Reference -->
+        <div id="panel-grammar" class="hidden flex-col gap-4">
+          <div class="flex items-center gap-2 border-b pb-3 border-slate-100 pr-12">
+            <span class="text-4xl">💡</span>
+            <div>
+              <span class="bubble-font text-indigo-700 text-lg md:text-xl block">Target Grammar Reference</span>
+              <span class="text-xs text-slate-400 font-bold uppercase">Dynamic Answer Key</span>
+            </div>
+          </div>
+          
+          <div class="flex flex-col gap-4 py-4">
+            <div id="guide-q-line" class="text-base md:text-xl bg-slate-50 p-4 rounded-2xl border border-slate-100 font-medium"></div>
+            <div id="guide-a-line" class="text-base md:text-xl bg-slate-50 p-4 rounded-2xl border border-slate-100 font-medium"></div>
+          </div>
+        </div>
+
+        <!-- Panel B: Sentence Validation Playground -->
+        <div id="panel-validator" class="hidden flex-col gap-4">
+          <div class="flex items-center gap-2 border-b pb-3 border-slate-100 pr-12">
+            <span class="text-4xl">⌨️</span>
+            <div>
+              <span class="bubble-font text-sky-600 text-lg md:text-xl block">Sentence Validation Playground</span>
+              <span class="text-xs text-slate-400 font-bold">Verify spelling and syntax accuracy</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 py-2">
+            <!-- Question builder input -->
+            <div class="relative">
+              <label class="block text-xs text-slate-500 uppercase tracking-wider font-extrabold mb-1">Students ask (Question):</label>
+              <input id="test-question-input" type="text" placeholder="e.g., Whose backpack is this?" class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl py-3 px-3 pr-16 text-sm focus:outline-none focus:border-cyan-400 text-slate-800 font-medium">
+              <button onclick="checkQuestion()" class="absolute right-2 top-8 bg-cyan-500 hover:bg-cyan-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all">Check</button>
+              <div id="question-feedback" class="text-xs mt-1.5 font-bold hidden"></div>
+            </div>
+
+            <!-- Answer builder input -->
+            <div class="relative">
+              <label class="block text-xs text-slate-500 uppercase tracking-wider font-extrabold mb-1">Students say (Answer):</label>
+              <input id="test-answer-input" type="text" placeholder="e.g., It's my backpack." class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl py-3 px-3 pr-16 text-sm focus:outline-none focus:border-pink-400 text-slate-800 font-medium">
+              <button onclick="checkAnswer()" class="absolute right-2 top-8 bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all">Check</button>
+              <div id="answer-feedback" class="text-xs mt-1.5 font-bold hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel C: Student Caller -->
+        <div id="panel-caller" class="hidden flex-col gap-4">
+          <div class="flex justify-between items-center border-b pb-3 border-indigo-100 pr-12">
+            <div class="flex items-center gap-2.5">
+              <span class="text-4xl">🎲</span>
+              <!-- Restart and recalibrate action button (icon only) -->
+              <button onclick="resetStudentPool()" class="w-10 h-10 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center transition-all shadow-sm border border-indigo-200/60" title="Restart / Recalibrate Pool">
+                <i class="fa-solid fa-arrows-rotate text-lg"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs bg-slate-50 px-3 py-1.5 rounded-xl border">
+              <span class="text-slate-500 font-bold">Class Size:</span>
+              <input id="max-student-range" type="number" value="30" min="1" max="100" class="w-12 text-center bg-white border border-indigo-200 rounded-md px-1.5 py-0.5 text-slate-800 font-extrabold focus:outline-none focus:border-indigo-500" onchange="resetStudentPool()">
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-6 py-2">
+            <div class="flex flex-col gap-1.5 text-xs md:text-sm text-slate-500 font-medium">
+              <span id="remaining-students-count" class="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg border border-indigo-100 font-bold w-fit">Remaining: 30 of 30</span>
+            </div>
+
+            <div class="flex items-center gap-4">
+              <!-- Roll Button -->
+              <button onclick="rollStudentNumber()" class="bubble-font bg-indigo-600 hover:bg-indigo-500 text-white py-3.5 px-6 rounded-2xl text-sm transition-all shadow-md flex items-center gap-1.5 border-b-2 border-indigo-800 active:translate-y-0.5 active:border-b-0">
+                <i class="fa-solid fa-bullhorn text-base"></i> Call Student!
+              </button>
+              
+              <!-- Lucky Number Box -->
+              <div class="bg-slate-50 border-2 border-indigo-200 px-8 py-4 rounded-2xl flex items-center justify-center gap-2 min-w-[140px] relative overflow-hidden shadow-inner">
+                <span class="text-[10px] text-indigo-400 font-extrabold uppercase absolute top-1">Selected No.</span>
+                <span id="selected-student-box" class="text-5xl font-extrabold text-indigo-600 bubble-font transition-all mt-2">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel D: Board Workspace (With selective eraser) -->
+        <div id="panel-board" class="hidden flex-col gap-3 h-[420px] md:h-[500px]">
+          <div class="flex flex-wrap justify-between items-center border-b pb-3 border-sky-100 gap-2 pr-12">
+            <div class="flex items-center gap-2">
+              <span class="text-3xl">✏️</span>
+              <div>
+                <span class="bubble-font text-sky-600 text-base md:text-lg block">Classroom Whiteboard Workspace</span>
+                <span class="text-xs text-slate-400 font-bold">Write or erase sentences</span>
+              </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Mode buttons -->
+              <div class="flex gap-0.5 border border-slate-200 rounded-xl overflow-hidden p-0.5 bg-slate-100">
+                <button id="pen-mode-btn" onclick="setPenMode()" class="bg-white border-2 border-indigo-500 px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-700 flex items-center gap-1">
+                  <i class="fa-solid fa-pen text-indigo-500"></i> Pen
+                </button>
+                <button id="eraser-mode-btn" onclick="setEraserMode()" class="hover:bg-white border-2 border-transparent px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-700 flex items-center gap-1">
+                  <i class="fa-solid fa-eraser text-slate-500"></i> Eraser
+                </button>
+              </div>
+
+              <!-- Separator -->
+              <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+
+              <!-- Pen color options -->
+              <div class="flex gap-1.5 items-center">
+                <button onclick="setPenColor('#1e293b')" class="w-5 h-5 rounded-full bg-slate-800 border-2 border-white shadow-sm transition-transform hover:scale-125" title="Dark Slate Pen"></button>
+                <button onclick="setPenColor('#ef4444')" class="w-5 h-5 rounded-full bg-rose-500 border-2 border-white shadow-sm transition-transform hover:scale-125" title="Red Pen"></button>
+                <button onclick="setPenColor('#22c55e')" class="w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow-sm transition-transform hover:scale-125" title="Green Pen"></button>
+                <button onclick="setPenColor('#06b6d4')" class="w-5 h-5 rounded-full bg-cyan-500 border-2 border-white shadow-sm transition-transform hover:scale-125" title="Blue Pen"></button>
+              </div>
+
+              <!-- Clear Canvas -->
+              <button onclick="clearCanvas()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1" title="Clear board">
+                <i class="fa-solid fa-trash-can"></i> Clear All
+              </button>
+            </div>
+          </div>
+
+          <!-- The Whiteboard Canvas Frame -->
+          <div class="w-full relative bg-[#fafafa] border-2 border-dashed border-sky-200 rounded-2xl overflow-hidden flex-grow flex items-center justify-center h-[260px] md:h-[360px]">
+            <canvas id="drawing-canvas" class="absolute top-0 left-0 w-full h-full"></canvas>
+            <div class="absolute bottom-2 left-2 text-[10px] text-slate-400 pointer-events-none font-bold uppercase tracking-wider">
+              Drag, tap, write, or erase sentences here
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Grammar Guide / Cheat Sheet Modal overlay -->
+  <div id="guide-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+    <div class="bg-white border-2 border-sky-400 rounded-3xl p-6 max-w-2xl w-full text-left relative shadow-2xl">
+      <button onclick="toggleGuideModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition-all text-xl">
+        <i class="fa-solid fa-xmark text-2xl"></i>
+      </button>
+
+      <div class="flex items-center gap-3 border-b border-slate-100 pb-3 mb-4">
+        <i class="fa-solid fa-graduation-cap text-3xl text-sky-500"></i>
+        <h3 class="bubble-font text-2xl text-sky-600">Classroom Lesson Cheat Sheet</h3>
+      </div>
+
+      <div class="space-y-4 text-sm md:text-base text-slate-700">
+        <!-- Singular Guide -->
+        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4">
+          <h4 class="font-bold text-sky-700 bubble-font text-md mb-2">1. Singular Rules (1 item)</h4>
+          <p class="text-slate-600 mb-2 font-medium">Used for: <span class="bg-white border border-sky-200 text-sky-700 px-2 py-0.5 rounded-lg font-bold">backpack, cap, lunchbox, umbrella, water bottle, workbook</span></p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+            <div class="bg-white p-2.5 rounded-xl border border-sky-100">
+              <span class="text-[10px] text-sky-600 font-extrabold block uppercase">Question Form:</span>
+              Whose <span class="underline font-bold">[item]</span> is <span class="text-orange-500 font-bold">this / that</span>?
+            </div>
+            <div class="bg-white p-2.5 rounded-xl border border-sky-100">
+              <span class="text-[10px] text-sky-600 font-extrabold block uppercase">Answer Form:</span>
+              It's <span class="text-orange-500 font-bold">[owner]'s</span> <span class="underline font-bold">[item]</span>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Plural Guide -->
+        <div class="bg-pink-50 border border-pink-200 rounded-2xl p-4">
+          <h4 class="font-bold text-pink-700 bubble-font text-md mb-2">2. Plural Rules (Multi / Pairs)</h4>
+          <p class="text-slate-600 mb-2 font-medium">Used for: <span class="bg-white border border-pink-200 text-pink-700 px-2 py-0.5 rounded-lg font-bold">glasses, shoes</span> (or plural variants like <span class="font-semibold italic">backpacks, caps</span> etc.)</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+            <div class="bg-white p-2.5 rounded-xl border border-pink-100">
+              <span class="text-[10px] text-pink-600 font-extrabold block uppercase">Question Form:</span>
+              Whose <span class="underline font-bold">[items]</span> are <span class="text-orange-500 font-bold">these / those</span>?
+            </div>
+            <div class="bg-white p-2.5 rounded-xl border border-pink-100">
+              <span class="text-[10px] text-pink-600 font-extrabold block uppercase">Answer Form:</span>
+              They're <span class="text-orange-500 font-bold">[owner]'s</span> <span class="underline font-bold">[items]</span>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Owners table -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <span class="font-bold text-slate-700 block mb-1.5 text-xs uppercase tracking-wider">Owners and Pronouns:</span>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">My &rarr; <span class="text-indigo-600">my</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">Your &rarr; <span class="text-indigo-600">your</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">His (Boy) &rarr; <span class="text-indigo-600">his</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">Her (Girl) &rarr; <span class="text-indigo-600">her</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">Kevin &rarr; <span class="text-indigo-600">Kevin's</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">Anna &rarr; <span class="text-indigo-600">Anna's</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">Jack &rarr; <span class="text-indigo-600">Jack's</span></div>
+            <div class="bg-white p-2 rounded-lg border border-slate-100 font-medium font-bold">Kelly &rarr; <span class="text-indigo-600">Kelly's</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 text-right">
+        <button onclick="toggleGuideModal()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-6 rounded-xl transition-all shadow-md">
+          Let's Play!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer/Copyright section -->
+  <footer class="w-full max-w-5xl mx-auto mt-3 py-2 border-t border-sky-200 text-center flex flex-col md:flex-row justify-between items-center gap-2 text-[11px] text-sky-800/60 font-semibold tracking-wider">
+    <div>Grammar Slot Machine Workspace &bull; Optimized Classroom Layout</div>
+    <div class="flex gap-4">
+      <span><i class="fa-solid fa-tv text-sky-500"></i> TV View Perfected</span>
+      <span><i class="fa-solid fa-tablet-screen-button text-pink-500"></i> iPad Touch Perfected</span>
+    </div>
+  </footer>
+
+  <script>
+    // Audio synthesis setup using Web Audio API (no external file dependencies)
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function playSound(type) {
+      initAudio();
+      if (!audioCtx) return;
+      
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'spin') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(700, audioCtx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.13);
+      } else if (type === 'stop') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.1);
+      } else if (type === 'success') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+        osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // E5
+        osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // G5
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.4);
+      } else if (type === 'error') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.27);
+      } else if (type === 'roll') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.09);
+      }
+    }
+
+    // Classroom Item Definitions from uploaded textbook image, now mapped directly to emojis
+    // Water Bottle is mapped to sake bottle flask emoji '🍶' to avoid straw cup styles
+    const ITEMS = [
+      { id: 'backpack', singularName: 'backpack', pluralName: 'backpacks', emoji: '🎒' },
+      { id: 'cap', singularName: 'cap', pluralName: 'caps', emoji: '🧢' },
+      { id: 'lunchbox', singularName: 'lunchbox', pluralName: 'lunchboxes', emoji: '🍱' },
+      { id: 'umbrella', singularName: 'umbrella', pluralName: 'umbrellas', emoji: '☂️' },
+      { id: 'waterbottle', singularName: 'water bottle', pluralName: 'water bottles', emoji: '🍶' },
+      { id: 'workbook', singularName: 'workbook', pluralName: 'workbooks', emoji: '📚' },
+      { id: 'glasses', singularName: 'glasses', pluralName: 'glasses', emoji: '👓' },
+      { id: 'shoes', singularName: 'shoes', pluralName: 'shoes', emoji: '👟' }
+    ];
+
+    // Pointer Hand Representing Demonstratives using clean hand emojis
+    const POINTERS = [
+      { id: 'this', label: 'this', isPlural: false, emoji: '👇' },
+      { id: 'that', label: 'that', isPlural: false, emoji: '👉' },
+      { id: 'these', label: 'these', isPlural: true, emoji: '👇👇' },
+      { id: 'those', label: 'those', isPlural: true, emoji: '👉👉' }
+    ];
+
+    // Possessives (Text Words Only)
+    const OWNERS = [
+      { id: 'my', label: 'my', displayName: 'my', possessiveName: 'my', color: 'text-purple-600' },
+      { id: 'your', label: 'your', displayName: 'your', possessiveName: 'your', color: 'text-cyan-600' },
+      { id: 'his', label: 'his', displayName: 'his (boy)', possessiveName: 'his', color: 'text-blue-600' },
+      { id: 'her', label: 'her', displayName: 'her (girl)', possessiveName: 'her', color: 'text-pink-600' },
+      { id: 'kevin', label: "Kevin's", displayName: "Kevin's", possessiveName: "Kevin's", color: 'text-emerald-600' },
+      { id: 'anna', label: "Anna's", displayName: "Anna's", possessiveName: "Anna's", color: 'text-amber-600' },
+      { id: 'jack', label: "Jack's", displayName: "Jack's", possessiveName: "Jack's", color: 'text-sky-600' },
+      { id: 'kelly', label: "Kelly's", displayName: "Kelly's", possessiveName: "Kelly's", color: 'text-rose-600' }
+    ];
+
+    // Current State Management
+    let currentItem = ITEMS[0];
+    let currentPointer = POINTERS[0];
+    let currentOwner = OWNERS[0];
+    let isSpinning = false;
+
+    // Alternate grammar state: false = singular, true = plural (begins with singular)
+    let spinStatePlural = false;
+
+    // Strict non-repeat pools/decks for randomized values
+    let singularItemDeck = [];
+    let pluralItemDeck = [];
+    let ownerDeck = [];
+
+    // Draw functions to exhaustively run through combinations without immediate repeat
+    function drawSingularItem() {
+      if (singularItemDeck.length === 0) {
+        // Singular cannot be glasses or shoes
+        const candidates = ITEMS.filter(item => item.id !== 'glasses' && item.id !== 'shoes');
+        singularItemDeck = [...candidates].sort(() => Math.random() - 0.5);
+      }
+      return singularItemDeck.pop();
+    }
+
+    function drawPluralItem() {
+      if (pluralItemDeck.length === 0) {
+        // Plural can be anything
+        pluralItemDeck = [...ITEMS].sort(() => Math.random() - 0.5);
+      }
+      return pluralItemDeck.pop();
+    }
+
+    function drawOwner() {
+      if (ownerDeck.length === 0) {
+        ownerDeck = [...OWNERS].sort(() => Math.random() - 0.5);
+      }
+      return ownerDeck.pop();
+    }
+
+    // Student Caller No-Repeat System state
+    let studentPool = [];
+
+    // Board / Drawing Canvas Logic
+    const canvas = document.getElementById('drawing-canvas');
+    const ctx = canvas.getContext('2d');
+    let isDrawing = false;
+    let penColor = '#1e293b';
+    let isEraserMode = false;
+
+    function initCanvas() {
+      const rect = canvas.parentNode.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      
+      // Keep canvas settings aligned to current mode
+      if (isEraserMode) {
+        setEraserMode();
+      } else {
+        setPenColor(penColor);
+      }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+    }
+
+    // Set up canvas drawing listeners for mouse & touch
+    function setupCanvasListeners() {
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: clientX - rect.left,
+          y: clientY - rect.top
+        };
+      };
+
+      const startDraw = (e) => {
+        isDrawing = true;
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      };
+
+      const draw = (e) => {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+      };
+
+      const stopDraw = () => {
+        isDrawing = false;
+      };
+
+      // Mouse events
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', draw);
+      canvas.addEventListener('mouseup', stopDraw);
+      canvas.addEventListener('mouseleave', stopDraw);
+
+      // Touch events (for iPad)
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', draw, { passive: false });
+      canvas.addEventListener('touchend', stopDraw);
+    }
+
+    function setPenMode() {
+      isEraserMode = false;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = penColor;
+      ctx.lineWidth = 4;
+      
+      // Update UI buttons
+      document.getElementById('pen-mode-btn').classList.add('border-indigo-500', 'bg-indigo-50');
+      document.getElementById('eraser-mode-btn').classList.remove('border-indigo-500', 'bg-indigo-50');
+      document.getElementById('eraser-mode-btn').classList.add('border-transparent');
+    }
+
+    function setEraserMode() {
+      isEraserMode = true;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineWidth = 26; // Thicker line for easier selective erasing
+      
+      // Update UI buttons
+      document.getElementById('eraser-mode-btn').classList.add('border-indigo-500', 'bg-indigo-50');
+      document.getElementById('eraser-mode-btn').classList.remove('border-transparent');
+      document.getElementById('pen-mode-btn').classList.remove('border-indigo-500', 'bg-indigo-50');
+    }
+
+    function setPenColor(color) {
+      penColor = color;
+      setPenMode(); // Ensure we turn pen back on when clicking colors
+    }
+
+    function clearCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      playSound('error');
+    }
+
+    // Window resize handler to maintain board aspect ratio
+    window.addEventListener('resize', () => {
+      if (!canvas.parentNode) return;
+      const tempImg = new Image();
+      tempImg.src = canvas.toDataURL();
+      tempImg.onload = () => {
+        const rect = canvas.parentNode.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        ctx.drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+        
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (isEraserMode) {
+          setEraserMode();
+        } else {
+          setPenColor(penColor);
+        }
+      };
+    });
+
+    // Full Screen Implementation
+    function toggleFullScreen() {
+      const docEl = document.documentElement;
+      const fsIcon = document.getElementById('fullscreen-icon');
+
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (docEl.requestFullscreen) {
+          docEl.requestFullscreen();
+        } else if (docEl.webkitRequestFullscreen) {
+          docEl.webkitRequestFullscreen();
+        }
+        fsIcon.className = "fa-solid fa-compress text-lg";
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+        fsIcon.className = "fa-solid fa-expand text-lg";
+      }
+    }
+
+    // Recalibrates & Shuffles Class Pool dynamically
+    function resetStudentPool() {
+      const maxInput = document.getElementById('max-student-range');
+      const maxVal = parseInt(maxInput.value) || 30;
+      const displayBox = document.getElementById('selected-student-box');
+      const remainingBox = document.getElementById('remaining-students-count');
+      
+      studentPool = [];
+      for (let i = 1; i <= maxVal; i++) {
+        studentPool.push(i);
+      }
+      studentPool.sort(() => Math.random() - 0.5);
+      
+      displayBox.innerText = "-";
+      displayBox.classList.remove('pop-anim');
+      remainingBox.innerText = `Remaining: ${studentPool.length} of ${maxVal}`;
+      
+      playSound('success');
+    }
+
+    // Student Caller Randomizer with strict No-Repeat pool logic
+    function rollStudentNumber() {
+      const maxInput = document.getElementById('max-student-range');
+      const maxVal = parseInt(maxInput.value) || 30;
+      const displayBox = document.getElementById('selected-student-box');
+      const remainingBox = document.getElementById('remaining-students-count');
+      
+      displayBox.classList.remove('pop-anim');
+      
+      // Initialize if empty or out of bounds
+      if (studentPool.length === 0 || studentPool.some(num => num > maxVal)) {
+        studentPool = [];
+        for (let i = 1; i <= maxVal; i++) {
+          studentPool.push(i);
+        }
+        studentPool.sort(() => Math.random() - 0.5);
+      }
+
+      let count = 0;
+      const rollTicks = 12;
+      
+      const interval = setInterval(() => {
+        const tempNum = Math.floor(Math.random() * maxVal) + 1;
+        displayBox.innerText = tempNum;
+        playSound('roll');
+        count++;
+        
+        if (count >= rollTicks) {
+          clearInterval(interval);
+          
+          // Pull next unique student from shuffled pool list
+          const finalNum = studentPool.pop();
+          displayBox.innerText = finalNum;
+          displayBox.classList.add('pop-anim');
+          
+          // Update status indicator
+          remainingBox.innerText = `Remaining: ${studentPool.length} of ${maxVal}`;
+          
+          playSound('success');
+        }
+      }, 70);
+    }
+
+    // Modal drawer system overlaying the slot machine with absolute precision
+    let activeFeature = null;
+
+    function openFeatureModal(featureName) {
+      const wrapper = document.getElementById('modal-overlay-wrapper');
+      
+      const panels = {
+        grammar: document.getElementById('panel-grammar'),
+        validator: document.getElementById('panel-validator'),
+        caller: document.getElementById('panel-caller'),
+        board: document.getElementById('panel-board')
+      };
+
+      const buttons = {
+        grammar: document.getElementById('feat-btn-grammar'),
+        validator: document.getElementById('feat-btn-validator'),
+        caller: document.getElementById('feat-btn-caller'),
+        board: document.getElementById('feat-btn-board')
+      };
+
+      // Ensure all other panels are completely hidden
+      Object.keys(panels).forEach(key => {
+        panels[key].classList.add('hidden');
+        panels[key].classList.remove('flex');
+        buttons[key].classList.remove('bg-sky-100', 'border-sky-300', 'scale-105');
+      });
+
+      // Show wrapper
+      wrapper.classList.remove('hidden');
+
+      // Unhide specific requested panel
+      panels[featureName].classList.remove('hidden');
+      panels[featureName].classList.add('flex');
+      buttons[featureName].classList.add('bg-sky-100', 'border-sky-300', 'scale-105');
+
+      activeFeature = featureName;
+      playSound('stop');
+
+      // Initialize/resize canvas dimension parameters if opening whiteboard panel
+      if (featureName === 'board') {
+        setTimeout(() => {
+          initCanvas();
+        }, 80);
+      }
+    }
+
+    function closeFeatureModal() {
+      const wrapper = document.getElementById('modal-overlay-wrapper');
+      const buttons = {
+        grammar: document.getElementById('feat-btn-grammar'),
+        validator: document.getElementById('feat-btn-validator'),
+        caller: document.getElementById('feat-btn-caller'),
+        board: document.getElementById('feat-btn-board')
+      };
+
+      wrapper.classList.add('hidden');
+      if (activeFeature) {
+        buttons[activeFeature].classList.remove('bg-sky-100', 'border-sky-300', 'scale-105');
+        activeFeature = null;
+      }
+      playSound('stop');
+    }
+
+    // Grammar Cheat Modal Toggle
+    function toggleGuideModal() {
+      const modal = document.getElementById('guide-modal');
+      modal.classList.toggle('hidden');
+    }
+
+    // Dynamic rendering of current slot values
+    function renderSlotDisplay(item, pointer, owner) {
+      // 1. Render Item Emoji
+      const isPluralGrammar = pointer.isPlural || item.id === 'glasses' || item.id === 'shoes';
+      const itemLabelText = isPluralGrammar ? item.pluralName : item.singularName;
+      
+      const itemContentDiv = document.getElementById('slot-item-content');
+      
+      let displayEmoji = item.emoji;
+      if (isPluralGrammar && item.id !== 'glasses' && item.id !== 'shoes') {
+        displayEmoji = `${item.emoji} ${item.emoji}`;
+      } else if (item.id === 'shoes') {
+        displayEmoji = `👟 👟`;
+      }
+
+      itemContentDiv.innerHTML = `<span class="text-5xl md:text-7xl select-none filter drop-shadow-sm transition-transform hover:scale-105">${displayEmoji}</span>`;
+      document.getElementById('slot-item-label').innerText = itemLabelText.toUpperCase();
+
+      // 2. Render Pointer Emoji
+      const pointingContentDiv = document.getElementById('slot-pointing-content');
+      pointingContentDiv.innerHTML = `<span class="text-5xl md:text-7xl select-none filter drop-shadow-sm transition-transform hover:scale-105">${pointer.emoji}</span>`;
+      document.getElementById('slot-pointing-label').innerText = pointer.label;
+
+      // 3. Render Owner (Clean text-only implementation)
+      const ownerContentDiv = document.getElementById('slot-owner-content');
+      ownerContentDiv.innerHTML = `
+        <div class="bg-indigo-50 border-2 border-indigo-100 rounded-2xl px-3 py-4 w-full flex items-center justify-center shadow-inner">
+          <span class="text-2xl md:text-4xl lg:text-5xl bubble-font ${owner.color} select-none transition-transform hover:scale-110 tracking-wide break-all text-center">
+            ${owner.possessiveName}
+          </span>
+        </div>
+      `;
+      document.getElementById('slot-owner-label').innerText = owner.displayName.toUpperCase();
+
+      // Update calculations background references
+      updateGrammarSolutions(item, pointer, owner);
+    }
+
+    // Calculate correct textbook structures dynamically based on active indicators
+    function getCorrectSentences(item, pointer, owner) {
+      const isPlural = pointer.isPlural || item.id === 'glasses' || item.id === 'shoes';
+      const itemName = isPlural ? item.pluralName : item.singularName;
+      const demonstrative = pointer.label; // this / that / these / those
+      
+      // Question builder
+      let correctQuestion = '';
+      if (isPlural) {
+        correctQuestion = `Whose ${itemName} are ${demonstrative}?`;
+      } else {
+        correctQuestion = `Whose ${itemName} is ${demonstrative}?`;
+      }
+
+      // Answer builder
+      let correctAnswer = '';
+      const startWord = isPlural ? "They're" : "It's";
+      correctAnswer = `${startWord} ${owner.possessiveName} ${itemName}.`;
+
+      return {
+        question: correctQuestion,
+        answer: correctAnswer,
+        isPlural: isPlural
+      };
+    }
+
+    function updateGrammarSolutions(item, pointer, owner) {
+      const solutions = getCorrectSentences(item, pointer, owner);
+      
+      const qLine = document.getElementById('guide-q-line');
+      const aLine = document.getElementById('guide-a-line');
+
+      qLine.innerHTML = `<div class="flex items-center gap-2 flex-wrap">
+        <span class="bg-cyan-100 text-cyan-800 font-extrabold px-3 py-1 rounded-xl text-xs md:text-sm tracking-wide uppercase">Question:</span>
+        <span class="font-bold text-slate-800 tracking-wide font-sans text-sm md:text-xl select-all">${solutions.question}</span>
+      </div>`;
+      
+      aLine.innerHTML = `<div class="flex items-center gap-2 flex-wrap mt-1">
+        <span class="bg-pink-100 text-pink-800 font-extrabold px-3 py-1 rounded-xl text-xs md:text-sm tracking-wide uppercase">Answer:</span>
+        <span class="font-bold text-slate-800 tracking-wide font-sans text-sm md:text-xl select-all">${solutions.answer}</span>
+      </div>`;
+    }
+
+    // Spin mechanism mimicking physical slots with high performance ticker loop, strict alternating singular/plural state, and low repetition drawing decks
+    function spinSlots() {
+      if (isSpinning) return;
+      isSpinning = true;
+
+      // Close open drawer modally so slots spin dynamically in full view
+      closeFeatureModal();
+
+      // Clear existing validation messages
+      document.getElementById('question-feedback').classList.add('hidden');
+      document.getElementById('answer-feedback').classList.add('hidden');
+      document.getElementById('test-question-input').value = '';
+      document.getElementById('test-answer-input').value = '';
+
+      const spinButton = document.getElementById('spin-btn');
+      spinButton.disabled = true;
+      spinButton.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> SPINNING...`;
+
+      let ticks = 0;
+      const maxTicks = 18;
+
+      const interval = setInterval(() => {
+        // Cycle matching items to visually hint the coming alternating state (for fun UI fluidness)
+        let tempItem;
+        let tempPointer;
+        
+        if (!spinStatePlural) {
+          // Visual ticking for singular round
+          const candidates = ITEMS.filter(item => item.id !== 'glasses' && item.id !== 'shoes');
+          tempItem = candidates[Math.floor(Math.random() * candidates.length)];
+          const possiblePointers = POINTERS.filter(p => !p.isPlural);
+          tempPointer = possiblePointers[Math.floor(Math.random() * possiblePointers.length)];
+        } else {
+          // Visual ticking for plural round
+          tempItem = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+          const possiblePointers = POINTERS.filter(p => p.isPlural);
+          tempPointer = possiblePointers[Math.floor(Math.random() * possiblePointers.length)];
+        }
+
+        const tempOwner = OWNERS[Math.floor(Math.random() * OWNERS.length)];
+
+        renderSlotDisplay(tempItem, tempPointer, tempOwner);
+        playSound('spin');
+
+        ticks++;
+        if (ticks >= maxTicks) {
+          clearInterval(interval);
+          
+          // Determine final stop elements based on strict alternating sequence state
+          let finalItem;
+          let finalPointer;
+
+          if (!spinStatePlural) {
+            // Draw singular round item and pointer
+            finalItem = drawSingularItem();
+            const possibleSingularPointers = POINTERS.filter(p => !p.isPlural);
+            finalPointer = possibleSingularPointers[Math.floor(Math.random() * possibleSingularPointers.length)];
+          } else {
+            // Draw plural round item and pointer
+            finalItem = drawPluralItem();
+            const possiblePluralPointers = POINTERS.filter(p => p.isPlural);
+            finalPointer = possiblePluralPointers[Math.floor(Math.random() * possiblePluralPointers.length)];
+          }
+
+          const finalOwner = drawOwner();
+
+          currentItem = finalItem;
+          currentPointer = finalPointer;
+          currentOwner = finalOwner;
+
+          // Toggle alternating singular/plural logic for the next consecutive spin!
+          spinStatePlural = !spinStatePlural;
+
+          // Apply final values and bounce effect
+          renderSlotDisplay(finalItem, finalPointer, finalOwner);
+          playSound('stop');
+
+          // Highlight elements
+          const reelItem = document.getElementById('slot-item-content');
+          const reelPointing = document.getElementById('slot-pointing-content');
+          const reelOwner = document.getElementById('slot-owner-content');
+
+          reelItem.classList.add('reel-bounce');
+          reelPointing.classList.add('reel-bounce');
+          reelOwner.classList.add('reel-bounce');
+
+          setTimeout(() => {
+            reelItem.classList.remove('reel-bounce');
+            reelPointing.classList.remove('reel-bounce');
+            reelOwner.classList.remove('reel-bounce');
+          }, 350);
+
+          // Restore spin button
+          isSpinning = false;
+          spinButton.disabled = false;
+          spinButton.innerHTML = `<i class="fa-solid fa-rotate"></i> SPIN REELS!`;
+        }
+      }, 95);
+    }
+
+    // Answer Validation Logic with smart string sanitizers
+    function cleanSentence(str) {
+      return str.trim()
+                .toLowerCase()
+                .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"") // strip common punctuation
+                .replace(/\s{2,}/g," "); // strip double spaces
+    }
+
+    function checkQuestion() {
+      const inputVal = document.getElementById('test-question-input').value;
+      const feedback = document.getElementById('question-feedback');
+      
+      if (!inputVal.trim()) {
+        feedback.innerText = "Please write a question first!";
+        feedback.className = "text-xs mt-1.5 font-bold text-amber-600";
+        feedback.classList.remove('hidden');
+        return;
+      }
+
+      const solutions = getCorrectSentences(currentItem, currentPointer, currentOwner);
+      const userCleaned = cleanSentence(inputVal);
+      const targetCleaned = cleanSentence(solutions.question);
+
+      feedback.classList.remove('hidden');
+      if (userCleaned === targetCleaned) {
+        feedback.innerHTML = `<i class="fa-solid fa-circle-check"></i> Perfect Question! Well done.`;
+        feedback.className = "text-xs mt-1.5 font-bold text-emerald-600";
+        playSound('success');
+      } else {
+        feedback.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> Not quite. Check capitalization, spelling, or plural form!`;
+        feedback.className = "text-xs mt-1.5 font-bold text-rose-500";
+        playSound('error');
+      }
+    }
+
+    function checkAnswer() {
+      const inputVal = document.getElementById('test-answer-input').value;
+      const feedback = document.getElementById('answer-feedback');
+
+      if (!inputVal.trim()) {
+        feedback.innerText = "Please write an answer first!";
+        feedback.className = "text-xs mt-1.5 font-bold text-amber-600";
+        feedback.classList.remove('hidden');
+        return;
+      }
+
+      const solutions = getCorrectSentences(currentItem, currentPointer, currentOwner);
+      const userCleaned = cleanSentence(inputVal);
+      const targetCleaned = cleanSentence(solutions.answer);
+
+      feedback.classList.remove('hidden');
+      if (userCleaned === targetCleaned) {
+        feedback.innerHTML = `<i class="fa-solid fa-circle-check"></i> Correct Answer! Great work!`;
+        feedback.className = "text-xs mt-1.5 font-bold text-emerald-600";
+        playSound('success');
+      } else {
+        feedback.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> Try again. Watch your apostrophes and possessive adjectives!`;
+        feedback.className = "text-xs mt-1.5 font-bold text-rose-500";
+        playSound('error');
+      }
+    }
+
+    // Initialize environment on load
+    window.onload = () => {
+      // Pre-set first randomized item cleanly
+      renderSlotDisplay(currentItem, currentPointer, currentOwner);
+      // Initialize classroom whiteboard listeners
+      setupCanvasListeners();
+    };
+  </script>
+</body>
+</html>
